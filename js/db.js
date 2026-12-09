@@ -29,7 +29,8 @@ async function tx(store, mode, fn) {
     const t = db.transaction(store, mode);
     const s = t.objectStore(store);
     const res = fn(s);
-    t.oncomplete = () => ok(res?.result ?? res);
+    // quando a chave não existe, o resultado é undefined: não devolver o próprio IDBRequest
+    t.oncomplete = () => ok(res instanceof IDBRequest ? res.result : res);
     t.onerror = () => err(t.error);
   });
 }
