@@ -118,6 +118,7 @@ function juntar(fontes) {
     r.capas.push(...(f.capas || []));
   }
   if (r.sinopse) r.sinopse = r.sinopse.replace(/<[^>]+>/g, '').trim();
+  for (const c of CAMPOS) if (typeof r[c] === 'string') r[c] = r[c].replace(/[ \t]+/g, ' ').trim();
   return r;
 }
 
@@ -130,6 +131,8 @@ export async function buscarPorIsbn(isbnQualquer) {
   r.isbn13 = isbn13;
   r.isbn10 = isbn10;
   r.capas.push(`https://covers.openlibrary.org/b/isbn/${isbn13}-L.jpg?default=false`);
+  // Amazon tem capa de muitos livros brasileiros, mas só acha pelo ISBN-10 (livros com prefixo 978)
+  if (isbn10) r.capas.push(`https://m.media-amazon.com/images/P/${isbn10}.01._SCLZZZZZZZ_.jpg`);
   r.capas = [...new Set(r.capas)];
   r.encontrado = r.fontes.length > 0 && !!r.titulo;
   return r;
