@@ -85,6 +85,8 @@ create policy "exclusoes do dono" on public.livros_excluidos
 -- Projetos novos do Supabase não liberam tabelas novas para a API automaticamente
 grant select, insert, update, delete on public.livros to authenticated;
 grant select on public.livros_excluidos to authenticated;
+-- usado pelo backup semanal (chave secret)
+grant select on public.livros to service_role;
 
 -- Armazenamento das fotos de capa
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

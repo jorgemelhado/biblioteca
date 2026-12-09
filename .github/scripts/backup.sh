@@ -17,7 +17,8 @@ mkdir -p "$DIR/capas"
 echo '[]' > "$DIR/livros.json"
 OFF=0
 while :; do
-  curl -fsS "${H[@]}" "$URL/rest/v1/livros?select=*&order=criado_em.asc&limit=1000&offset=$OFF" > "$DIR/pagina.json"
+  COD=$(curl -sS -o "$DIR/pagina.json" -w '%{http_code}' "${H[@]}" "$URL/rest/v1/livros?select=*&order=criado_em.asc&limit=1000&offset=$OFF")
+  if [ "$COD" != 200 ]; then echo "Erro $COD ao ler os livros:"; cat "$DIR/pagina.json"; echo; exit 1; fi
   N=$(jq length "$DIR/pagina.json")
   jq -s '.[0] + .[1]' "$DIR/livros.json" "$DIR/pagina.json" > "$DIR/tmp.json" && mv "$DIR/tmp.json" "$DIR/livros.json"
   [ "$N" -lt 1000 ] && break
