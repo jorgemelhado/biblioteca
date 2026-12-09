@@ -575,7 +575,11 @@ function telaMais() {
     } catch (err) { erro(err); }
   };
   document.getElementById('sync').onclick = async () => {
-    try { await db.sincronizar(); aviso('Sincronizado.'); telaMais(); } catch (e) { erro(e); }
+    try {
+      await db.sincronizar(true);
+      aviso(`Sincronizado: ${estado.livros.size} livros.`);
+      telaMais();
+    } catch (e) { erro(e); }
   };
   document.getElementById('sair').onclick = async () => {
     if (!confirm('Sair da conta neste aparelho?')) return;
@@ -585,11 +589,21 @@ function telaMais() {
 }
 
 // ---------- início ----------
+let ultimoErroSync = '';
+function falhaSync(e) {
+  console.warn('sync', e);
+  const msg = e?.message || String(e);
+  if (msg === ultimoErroSync) return;
+  ultimoErroSync = msg;
+  if (/JWT|token|expired/i.test(msg)) aviso('Sua sessão expirou. Saia e entre de novo (menu ⋯).', 'erro');
+  else aviso('Não consegui sincronizar com o servidor: ' + msg, 'erro');
+}
+
 async function iniciarDados() {
   await db.carregarLocal();
   try {
     await db.sincronizar();
-  } catch (e) { console.warn('sync', e); }
+  } catch (e) { falhaSync(e); }
   window.dispatchEvent(new Event('dados-atualizados'));
 }
 
@@ -601,9 +615,9 @@ async function iniciar() {
       await db.carregarLocal();
       navegar();
       iniciarDados();
-      setInterval(() => document.visibilityState === 'visible' && db.sincronizar().then(() => window.dispatchEvent(new Event('dados-atualizados'))).catch(() => {}), 60000);
+      setInterval(() => document.visibilityState === 'visible' && db.sincronizar().then(() => window.dispatchEvent(new Event('dados-atualizados'))).catch(falhaSync), 60000);
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') db.sincronizar().then(() => window.dispatchEvent(new Event('dados-atualizados'))).catch(() => {});
+        if (document.visibilityState === 'visible') db.sincronizar().then(() => window.dispatchEvent(new Event('dados-atualizados'))).catch(falhaSync);
       });
       return;
     }

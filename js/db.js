@@ -51,8 +51,10 @@ export async function carregarLocal() {
 }
 
 // Sincroniza só o que mudou desde a última vez
-export async function sincronizar() {
+// completo = true baixa tudo de novo (útil se a cópia local ficou desatualizada)
+export async function sincronizar(completo = false) {
   if (!sb || !navigator.onLine) return false;
+  if (completo) await localLimpar().then(() => estado.livros.clear());
   const desde = (await metaGet('cursor')) || '1970-01-01T00:00:00Z';
   let maior = desde;
   const passo = 1000;
