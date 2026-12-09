@@ -63,6 +63,28 @@ O Supabase gratuito pausa projetos sem uso por 7 dias. O workflow
 semana para evitar isso. Ele roda sozinho; em **Actions** dá para rodá-lo manualmente também.
 Se mesmo assim o projeto pausar, é só entrar no painel do Supabase e clicar em **Restore** (os dados não se perdem).
 
+## Backup semanal automático
+
+Todo domingo de madrugada o GitHub baixa todos os livros e as fotos de capa, compacta e **criptografa** com uma senha
+sua. O arquivo fica guardado por 90 dias em **Actions › Backup semanal › (execução) › Artifacts**.
+Como o repositório é público, o backup só existe criptografado.
+
+Configuração (uma vez): em **Settings › Secrets and variables › Actions › New repository secret**, crie:
+
+- `SUPABASE_SECRET_KEY`: a chave **secret** (ou `service_role`) do Supabase, em Project Settings › API Keys.
+  Ela só fica guardada no GitHub; nunca coloque essa chave no código.
+- `BACKUP_SENHA`: uma senha longa que você vai guardar num lugar seguro. Sem ela o backup não abre.
+
+Para testar na hora: **Actions › Backup semanal › Run workflow**.
+
+Para restaurar: baixe o artifact, descompacte o .zip e, no Terminal do Mac:
+
+```
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in biblioteca-backup-AAAA-MM-DD.tar.gz.enc | tar -xzf -
+```
+
+Ele pede a senha. Dentro da pasta estão `livros.json` (pode ser importado em **⋯ › Importar backup**) e as fotos em `capas/`.
+
 ## Limites do plano gratuito (dezembro de 2026)
 
 - Banco: 500 MB. 1.500 livros ocupam poucos MB.

@@ -61,7 +61,7 @@ const ir = (h) => (location.hash = h);
 
 function barra(titulo, voltar = true, extra = '') {
   return `<header class="barra">
-    ${voltar ? `<button class="btn-icone" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Voltar">‹</button>` : '<span class="logo">📚</span>'}
+    ${voltar ? `<button class="btn-icone" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Voltar">‹</button>` : '<img class="logo" src="icons/icon-192.png" alt="">'}
     <h1>${esc(titulo)}</h1>${extra}</header>`;
 }
 
@@ -604,6 +604,19 @@ function telaResumo() {
   app.querySelectorAll('[data-q]').forEach((a) => (a.onclick = () => { pref.set('q', a.dataset.q); pref.set('sit', ''); }));
 }
 
+// ---------- temas ----------
+const TEMAS = {
+  petroleo: ['Azul-petróleo', '#0f6b74'], azul: ['Azul', '#2952a3'], verde: ['Verde', '#2b7a4b'], roxo: ['Roxo', '#5b3fa8'],
+  vinho: ['Vinho', '#8e2a4a'], laranja: ['Laranja', '#b4500f'], grafite: ['Grafite', '#374151'],
+};
+function aplicarTema(t) {
+  if (!TEMAS[t]) t = 'petroleo';
+  if (t === 'petroleo') delete document.documentElement.dataset.tema;
+  else document.documentElement.dataset.tema = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', TEMAS[t][1]);
+}
+aplicarTema(pref.get('tema', 'petroleo'));
+
 // ---------- tela: mais opções ----------
 function telaMais() {
   const ls = [...estado.livros.values()];
@@ -612,6 +625,7 @@ function telaMais() {
     <div class="cartao"><h3>Resumo</h3>
       <p>${ls.length} títulos · ${ls.reduce((s, l) => s + (l.exemplares || 1), 0)} exemplares · ${n((l) => l.situacao === 'lido')} lidos · ${n((l) => l.situacao === 'emprestado')} emprestados · ${n((l) => l.incompleto)} incompletos · ${n((l) => !l.capa_path && !l.capa_url)} sem capa</p>
       <p class="cinza">Conectado como ${esc(estado.usuario.email)}</p></div>
+    <div class="cartao"><h3>Cor do app</h3><div class="temas">${Object.entries(TEMAS).map(([k, [nome, cor]]) => `<button class="tema${pref.get('tema', 'petroleo') === k ? ' sel' : ''}" data-tema="${k}" style="background:${cor}" title="${nome}" aria-label="${nome}"></button>`).join('')}</div></div>
     <div class="cartao"><h3>Exportar e backup</h3>
       <button class="btn" id="csv">Baixar planilha (CSV)</button>
       <button class="btn" id="json">Baixar backup completo (JSON)</button>
@@ -627,6 +641,11 @@ function telaMais() {
     a.download = nome;
     a.click();
   };
+  app.querySelectorAll('[data-tema]').forEach((b) => (b.onclick = () => {
+    pref.set('tema', b.dataset.tema);
+    aplicarTema(b.dataset.tema);
+    app.querySelectorAll('.tema').forEach((x) => x.classList.toggle('sel', x === b));
+  }));
   const hoje = new Date().toISOString().slice(0, 10);
   document.getElementById('csv').onclick = () => {
     const cols = ['titulo', 'subtitulo', 'autores', 'tradutor', 'editora', 'ano', 'edicao', 'paginas', 'idioma', 'isbn13', 'isbn10', 'colecao', 'assuntos', 'localizacao', 'exemplares', 'situacao', 'emprestado_para', 'avaliacao', 'notas', 'sinopse'];

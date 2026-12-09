@@ -1,5 +1,5 @@
 // Service worker: deixa o app abrir rápido e funcionar sem internet para consulta
-const VERSAO = 'v2';
+const VERSAO = 'v3';
 const APP = `app-${VERSAO}`;
 const CAPAS = 'capas-v1';
 const ARQUIVOS = [

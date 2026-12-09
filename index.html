@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Biblioteca</title>
-  <meta name="theme-color" content="#7a3e1d">
+  <meta name="theme-color" content="#0f6b74">
+  <script>
+    // aplica o tema escolhido antes de desenhar a página
+    (function () {
+      var t = null; try { t = JSON.parse(localStorage.getItem('pref.tema')); } catch (e) {}
+      if (t) document.documentElement.dataset.tema = t;
+    })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Biblioteca">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
