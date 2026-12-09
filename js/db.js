@@ -119,7 +119,7 @@ export async function sair() {
 const COLUNAS = [
   'isbn13', 'isbn10', 'titulo', 'subtitulo', 'autores', 'tradutor', 'editora', 'ano', 'edicao', 'paginas',
   'idioma', 'assuntos', 'colecao', 'sinopse', 'localizacao', 'situacao', 'emprestado_para', 'avaliacao',
-  'notas', 'capa_url', 'capa_path', 'fonte', 'incompleto',
+  'notas', 'capa_url', 'capa_path', 'fonte', 'incompleto', 'exemplares',
 ];
 function limparRegistro(l) {
   const r = {};
@@ -127,7 +127,7 @@ function limparRegistro(l) {
     if (!(c in l)) continue;
     let v = l[c];
     if (typeof v === 'string') v = v.trim() || null;
-    if (['ano', 'paginas', 'avaliacao'].includes(c)) v = v == null || v === '' ? null : parseInt(v, 10) || null;
+    if (['ano', 'paginas', 'avaliacao', 'exemplares'].includes(c)) v = v == null || v === '' ? null : parseInt(v, 10) || null;
     r[c] = v;
   }
   return r;
@@ -139,7 +139,10 @@ export async function salvarLivro(livro) {
     ? sb.from('livros').update(reg).eq('id', livro.id).select().single()
     : sb.from('livros').insert(reg).select().single();
   const { data, error } = await q;
-  if (error) throw error;
+  if (error) {
+    if (/exemplares/.test(error.message)) throw new Error('Falta atualizar o banco: rode no Supabase o comando "alter table public.livros add column if not exists exemplares int not null default 1;"');
+    throw error;
+  }
   estado.livros.set(data.id, data);
   await localPut([data]);
   return data;
@@ -151,6 +154,10 @@ export async function excluirLivro(livro) {
   if (error) throw error;
   estado.livros.delete(livro.id);
   await localDel([livro.id]);
+}
+
+export async function somarExemplar(livro, n = 1) {
+  return salvarLivro({ id: livro.id, exemplares: Math.max(1, (livro.exemplares || 1) + n) });
 }
 
 export function acharPorIsbn(isbn13) {

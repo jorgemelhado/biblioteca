@@ -19,6 +19,7 @@ create table if not exists public.livros (
   colecao       text,
   sinopse       text,
   localizacao   text,          -- ex.: "Estante 3, prateleira B"
+  exemplares    int not null default 1 check (exemplares >= 1),
   situacao      text not null default 'nao_lido'
                 check (situacao in ('nao_lido','lendo','lido','emprestado','desejado')),
   emprestado_para text,
@@ -31,6 +32,9 @@ create table if not exists public.livros (
   criado_em     timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
+
+-- para bancos criados antes desta coluna existir
+alter table public.livros add column if not exists exemplares int not null default 1;
 
 create index if not exists livros_user_idx on public.livros (user_id, atualizado_em);
 create index if not exists livros_isbn13_idx on public.livros (user_id, isbn13);

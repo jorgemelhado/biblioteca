@@ -43,6 +43,7 @@ const rotas = [
   [/^#\/editar\/(.+)$/, (id) => telaForm({ ...estado.livros.get(id) })],
   [/^#\/novo$/, telaNovo],
   [/^#\/mais$/, telaMais],
+  [/^#\/resumo$/, telaResumo],
 ];
 async function navegar() {
   if (limparTela) { limparTela(); limparTela = null; }
@@ -164,7 +165,7 @@ function capaHtml(l, cls = 'capa') {
 // ---------- tela: lista ----------
 function telaLista() {
   const ui = { q: pref.get('q', ''), ordem: pref.get('ordem', 'titulo'), vista: pref.get('vista', 'grade'), sit: pref.get('sit', '') };
-  app.innerHTML = `${barra('Biblioteca', false, `<button class="btn-icone" onclick="location.hash='#/mais'" aria-label="Mais">⋯</button>`)}
+  app.innerHTML = `${barra('Biblioteca', false, `<button class="btn-icone" onclick="location.hash='#/resumo'" aria-label="Resumo e gráficos" title="Resumo e gráficos">📊</button><button class="btn-icone" onclick="location.hash='#/mais'" aria-label="Mais">⋯</button>`)}
   <div class="busca-fixa">
     <input id="q" type="search" placeholder="Buscar em tudo (ex.: machado, autor:rosa, local:estante 2)" value="${esc(ui.q)}" autocomplete="off">
     <div class="filtros">
@@ -185,8 +186,8 @@ function telaLista() {
     const fatia = res.slice(mostrados, mostrados + LOTE);
     mostrados += fatia.length;
     const html = fatia.map((l) => ui.vista === 'grade'
-      ? `<a class="item-grade" href="#/livro/${l.id}">${capaHtml(l)}<b>${esc(l.titulo)}</b><small>${esc((l.autores || '').split(';')[0])}</small></a>`
-      : `<a class="item-linha" href="#/livro/${l.id}">${capaHtml(l, 'capa mini')}<div><b>${esc(l.titulo)}</b>${l.subtitulo ? `<small>${esc(l.subtitulo)}</small>` : ''}<small>${esc(l.autores || '')}</small><small class="cinza">${esc([l.editora, l.ano, l.localizacao].filter(Boolean).join(' · '))}</small></div>${l.situacao !== 'nao_lido' ? `<span class="tag ${l.situacao}">${SITUACOES[l.situacao]}</span>` : ''}</a>`).join('');
+      ? `<a class="item-grade" href="#/livro/${l.id}">${capaHtml(l)}<b>${esc(l.titulo)}${(l.exemplares || 1) > 1 ? ` <span class="tag">×${l.exemplares}</span>` : ''}</b><small>${esc((l.autores || '').split(';')[0])}</small></a>`
+      : `<a class="item-linha" href="#/livro/${l.id}">${capaHtml(l, 'capa mini')}<div><b>${esc(l.titulo)}${(l.exemplares || 1) > 1 ? ` <span class="tag">×${l.exemplares}</span>` : ''}</b>${l.subtitulo ? `<small>${esc(l.subtitulo)}</small>` : ''}<small>${esc(l.autores || '')}</small><small class="cinza">${esc([l.editora, l.ano, l.localizacao].filter(Boolean).join(' · '))}</small></div>${l.situacao !== 'nao_lido' ? `<span class="tag ${l.situacao}">${SITUACOES[l.situacao]}</span>` : ''}</a>`).join('');
     document.getElementById('sentinela')?.remove();
     $l.insertAdjacentHTML('beforeend', html + (mostrados < res.length ? '<div id="sentinela"></div>' : ''));
     const s = document.getElementById('sentinela');
@@ -234,7 +235,7 @@ function telaLivro(id) {
       ${l.avaliacao ? `<p class="estrelas">${'★'.repeat(l.avaliacao)}${'☆'.repeat(5 - l.avaliacao)}</p>` : ''}
       ${l.incompleto ? '<p class="alerta">Cadastro incompleto</p>' : ''}</div></div>
     <dl>
-      ${linha('Localização', l.localizacao)}${linha('Autores', l.autores, 'autor')}${linha('Tradução', l.tradutor)}
+      ${linha('Localização', l.localizacao)}${(l.exemplares || 1) > 1 ? linha('Exemplares', String(l.exemplares)) : ''}${linha('Autores', l.autores, 'autor')}${linha('Tradução', l.tradutor)}
       ${linha('Editora', l.editora, 'editora')}${linha('Ano', l.ano)}${linha('Edição', l.edicao)}${linha('Páginas', l.paginas)}
       ${linha('Idioma', l.idioma)}${linha('Coleção', l.colecao)}${linha('Assuntos', l.assuntos, 'assunto')}
       ${linha('ISBN-13', formatar(l.isbn13))}${linha('ISBN-10', l.isbn10)}
@@ -290,8 +291,15 @@ function abaScan($a) {
     const isbn13 = para13(cod);
     const dup = db.acharPorIsbn(isbn13);
     if (dup) {
-      st.innerHTML = `Já cadastrado: <a href="#/livro/${dup.id}">${esc(dup.titulo)}</a>`;
       navigator.vibrate?.([60, 60, 60]);
+      const ex = dup.exemplares || 1;
+      st.innerHTML = `Já cadastrado: <a href="#/livro/${dup.id}">${esc(dup.titulo)}</a> (${ex} ${ex > 1 ? 'exemplares' : 'exemplar'}). <button class="btn" id="mais1">+1 exemplar</button>`;
+      st.querySelector('#mais1').onclick = async () => {
+        try {
+          const l = await db.somarExemplar(dup);
+          st.textContent = `“${l.titulo}” agora tem ${l.exemplares} exemplares. Pode ler o próximo.`;
+        } catch (e) { erro(e); }
+      };
       return;
     }
     if (!pref.get('rapido', false)) {
@@ -378,7 +386,12 @@ function abaIsbn($a) {
     const i13 = para13(v);
     if (!i13) return aviso('ISBN inválido. Confira os dígitos.', 'erro');
     const dup = db.acharPorIsbn(i13);
-    if (dup && !confirm(`Você já tem “${dup.titulo}” com esse ISBN. Cadastrar outro exemplar?`)) return ir(`#/livro/${dup.id}`);
+    if (dup) {
+      if (confirm(`Você já tem “${dup.titulo}” (${dup.exemplares || 1} exemplar(es)). Somar mais um exemplar?`)) {
+        db.somarExemplar(dup).then((l) => { aviso(`Agora são ${l.exemplares} exemplares.`); ir(`#/livro/${l.id}`); }).catch(erro);
+      } else ir(`#/livro/${dup.id}`);
+      return;
+    }
     telaForm({ isbn13: i13, localizacao: pref.get('local', '') }, $a, { buscar: true });
   };
 }
@@ -431,7 +444,7 @@ function telaForm(livro, alvo, { buscar = false } = {}) {
     <div class="grade2">${campo('isbn13', 'ISBN', 'inputmode="numeric"')}${campo('idioma', 'Idioma')}</div>
     ${campo('colecao', 'Coleção / série')}
     ${campo('assuntos', 'Assuntos (separe com ;)')}
-    ${campo('localizacao', 'Localização na estante')}
+    <div class="grade2">${campo('localizacao', 'Localização na estante')}${campo('exemplares', 'Exemplares', 'type="number" min="1" inputmode="numeric"').replace('value=""', 'value="1"')}</div>
     <div class="grade2"><label>Situação<select name="situacao">${Object.entries(SITUACOES).map(([k, v]) => `<option value="${k}" ${(livro.situacao || 'nao_lido') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>Avaliação<select name="avaliacao"><option value="">—</option>${[1, 2, 3, 4, 5].map((n) => `<option ${livro.avaliacao == n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
     ${campo('emprestado_para', 'Emprestado para')}
@@ -529,13 +542,75 @@ function telaForm(livro, alvo, { buscar = false } = {}) {
   };
 }
 
+// ---------- tela: resumo com gráficos ----------
+function contar(livros, valores) {
+  const m = new Map();
+  for (const l of livros) {
+    const vistos = new Set();
+    for (let v of valores(l)) {
+      v = String(v ?? '').trim();
+      if (!v) continue;
+      const k = norm(v);
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      const e = m.get(k) || { rotulo: v, n: 0 };
+      e.n++;
+      m.set(k, e);
+    }
+  }
+  return [...m.values()];
+}
+const separar = (t) => String(t || '').split(/[;,/]/).map((x) => x.trim()).filter(Boolean);
+
+function graficoBarras(titulo, itens, { busca, max = 12, ordenar = true, nota = '' } = {}) {
+  if (ordenar) itens.sort((a, b) => b.n - a.n || a.rotulo.localeCompare(b.rotulo, 'pt'));
+  let lista = itens.slice(0, max);
+  const resto = itens.slice(max).reduce((s, x) => s + x.n, 0);
+  if (resto) lista = [...lista, { rotulo: `Outros (${itens.length - max})`, n: resto, outros: true }];
+  const maior = Math.max(1, ...lista.map((x) => x.n));
+  if (!lista.length) return '';
+  return `<section class="cartao grafico"><h3>${esc(titulo)}</h3>${nota ? `<p class="dica">${esc(nota)}</p>` : ''}
+    <div class="barras" role="table">${lista.map((x) => `
+      <a class="barra-linha" role="row" ${busca && !x.outros ? `href="#/" data-q="${esc(busca(x.rotulo))}"` : ''} title="${esc(x.rotulo)}: ${x.n} livro${x.n > 1 ? 's' : ''}">
+        <span class="barra-rotulo" role="cell">${esc(x.rotulo)}</span>
+        <span class="barra-trilho" role="cell"><span class="barra-fill${x.outros ? ' outros' : ''}" style="width:${(x.n / maior) * 100}%"></span></span>
+        <span class="barra-valor" role="cell">${x.n}</span>
+      </a>`).join('')}</div></section>`;
+}
+
+function telaResumo() {
+  const ls = [...estado.livros.values()];
+  const exemplares = ls.reduce((s, l) => s + (l.exemplares || 1), 0);
+  const n = (f) => ls.filter(f).length;
+  const lidos = n((l) => l.situacao === 'lido');
+  const q = (campo) => (v) => `${campo}:"${v}"`;
+  const decadas = contar(ls.filter((l) => l.ano), (l) => [`${Math.floor(l.ano / 10) * 10}s`]).sort((a, b) => a.rotulo.localeCompare(b.rotulo));
+  app.innerHTML = `${barra('Resumo')}<main class="pad">
+    <div class="numeros">
+      <div class="numero"><b>${ls.length}</b><span>títulos</span></div>
+      <div class="numero"><b>${exemplares}</b><span>exemplares</span></div>
+      <div class="numero"><b>${ls.length ? Math.round((lidos / ls.length) * 100) : 0}%</b><span>lidos (${lidos})</span></div>
+      <div class="numero"><b>${n((l) => l.situacao === 'emprestado')}</b><span>emprestados</span></div>
+    </div>
+    ${graficoBarras('Assuntos', contar(ls, (l) => separar(l.assuntos)), { busca: q('assunto'), nota: n((l) => !l.assuntos) ? `${n((l) => !l.assuntos)} livros sem assunto cadastrado.` : '' })}
+    ${graficoBarras('Situação', Object.entries(SITUACOES).map(([k, v]) => ({ rotulo: v, n: n((l) => l.situacao === k) })).filter((x) => x.n), { busca: q('situacao'), ordenar: false })}
+    ${graficoBarras('Autores com mais livros', contar(ls, (l) => separar(l.autores)), { busca: q('autor'), max: 10 })}
+    ${graficoBarras('Editoras', contar(ls, (l) => [l.editora]), { busca: q('editora'), max: 10 })}
+    ${graficoBarras('Ano de publicação (por década)', decadas, { ordenar: false, max: 30 })}
+    ${graficoBarras('Localização', contar(ls, (l) => [l.localizacao]), { busca: q('local'), max: 15 })}
+    ${graficoBarras('Idioma', contar(ls, (l) => [l.idioma]), { busca: q('idioma'), max: 8 })}
+    <p class="dica">Toque numa barra para ver os livros daquele grupo.</p>
+  </main>`;
+  app.querySelectorAll('[data-q]').forEach((a) => (a.onclick = () => { pref.set('q', a.dataset.q); pref.set('sit', ''); }));
+}
+
 // ---------- tela: mais opções ----------
 function telaMais() {
   const ls = [...estado.livros.values()];
   const n = (f) => ls.filter(f).length;
   app.innerHTML = `${barra('Mais opções')}<main class="pad">
     <div class="cartao"><h3>Resumo</h3>
-      <p>${ls.length} livros · ${n((l) => l.situacao === 'lido')} lidos · ${n((l) => l.situacao === 'emprestado')} emprestados · ${n((l) => l.incompleto)} incompletos · ${n((l) => !l.capa_path && !l.capa_url)} sem capa</p>
+      <p>${ls.length} títulos · ${ls.reduce((s, l) => s + (l.exemplares || 1), 0)} exemplares · ${n((l) => l.situacao === 'lido')} lidos · ${n((l) => l.situacao === 'emprestado')} emprestados · ${n((l) => l.incompleto)} incompletos · ${n((l) => !l.capa_path && !l.capa_url)} sem capa</p>
       <p class="cinza">Conectado como ${esc(estado.usuario.email)}</p></div>
     <div class="cartao"><h3>Exportar e backup</h3>
       <button class="btn" id="csv">Baixar planilha (CSV)</button>
@@ -554,7 +629,7 @@ function telaMais() {
   };
   const hoje = new Date().toISOString().slice(0, 10);
   document.getElementById('csv').onclick = () => {
-    const cols = ['titulo', 'subtitulo', 'autores', 'tradutor', 'editora', 'ano', 'edicao', 'paginas', 'idioma', 'isbn13', 'isbn10', 'colecao', 'assuntos', 'localizacao', 'situacao', 'emprestado_para', 'avaliacao', 'notas', 'sinopse'];
+    const cols = ['titulo', 'subtitulo', 'autores', 'tradutor', 'editora', 'ano', 'edicao', 'paginas', 'idioma', 'isbn13', 'isbn10', 'colecao', 'assuntos', 'localizacao', 'exemplares', 'situacao', 'emprestado_para', 'avaliacao', 'notas', 'sinopse'];
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const linhas = [cols.join(';'), ...ls.sort(ORDENS.titulo).map((l) => cols.map((c) => q(c === 'situacao' ? SITUACOES[l[c]] : l[c])).join(';'))];
     baixar(`biblioteca-${hoje}.csv`, 'text/csv;charset=utf-8', '﻿' + linhas.join('\r\n'));
