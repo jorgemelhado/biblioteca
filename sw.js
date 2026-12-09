@@ -1,5 +1,5 @@
 // Service worker: deixa o app abrir rápido e funcionar sem internet para consulta
-const VERSAO = 'v1';
+const VERSAO = 'v2';
 const APP = `app-${VERSAO}`;
 const CAPAS = 'capas-v1';
 const ARQUIVOS = [
@@ -42,17 +42,16 @@ self.addEventListener('fetch', (e) => {
 
   if (url.origin !== location.origin) return;
 
-  // arquivos do app: responde do cache e atualiza em segundo plano
+  // arquivos do app: busca a versão mais nova na internet; sem internet, usa a cópia guardada
   e.respondWith(
     caches.open(APP).then(async (c) => {
-      const hit = await c.match(req, { ignoreSearch: true });
-      const rede = fetch(req)
-        .then((r) => {
-          if (r.ok) c.put(req, r.clone());
-          return r;
-        })
-        .catch(() => hit);
-      return hit || rede;
+      try {
+        const r = await fetch(req, { cache: 'no-cache' });
+        if (r.ok) c.put(req, r.clone());
+        return r;
+      } catch {
+        return (await c.match(req, { ignoreSearch: true })) || Response.error();
+      }
     })
   );
 });
