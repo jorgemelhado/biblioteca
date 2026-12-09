@@ -138,6 +138,22 @@ export async function buscarPorIsbn(isbnQualquer) {
   return r;
 }
 
+// Capas de outras edições do mesmo título (quando a edição exata não tem capa na internet).
+// Podem ser diferentes do seu exemplar: nunca são escolhidas automaticamente.
+export async function capasDeOutrasEdicoes(titulo, autores, editora) {
+  if (!titulo) return [];
+  const autor = (autores || '').split(';')[0].trim().split(/\s+/).pop() || '';
+  const q = encodeURIComponent(`intitle:"${titulo.replace(/"/g, '')}"${autor ? ` inauthor:${autor}` : ''}`);
+  const d = await getJSON(`https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=12&printType=books${googleKey()}`);
+  const ed = (editora || '').toLowerCase().split(/\s+/)[0];
+  return (d?.items || [])
+    .map((it) => ({ url: capaGoogle(it.volumeInfo || {}), editora: (it.volumeInfo?.publisher || '').toLowerCase() }))
+    .filter((x) => x.url)
+    .sort((a, b) => (ed && b.editora.includes(ed)) - (ed && a.editora.includes(ed)))
+    .map((x) => x.url)
+    .slice(0, 6);
+}
+
 // Busca por título/autor, para livros sem código de barras
 export async function buscarPorTexto(texto) {
   const q = encodeURIComponent(texto.trim());

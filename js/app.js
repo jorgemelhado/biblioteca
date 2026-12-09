@@ -1,6 +1,6 @@
 import * as db from './db.js';
 import { estado } from './db.js';
-import { buscarPorIsbn, buscarPorTexto, capasValidas } from './lookup.js';
+import { buscarPorIsbn, buscarPorTexto, capasValidas, capasDeOutrasEdicoes } from './lookup.js';
 import { Leitor } from './scanner.js';
 import { abrirEditor, baixarCapa, carregarOpenCV } from './photo.js';
 import { para13, para10, formatar, limpar } from './isbn.js';
@@ -419,6 +419,7 @@ function telaForm(livro, alvo, { buscar = false } = {}) {
         <button type="button" class="btn" id="sem-capa">Sem capa</button>
       </div>
       <div id="candidatos" class="candidatos"></div>
+      <div id="outras" class="candidatos"></div>
     </div>
     <p id="busca-st" class="dica"></p>
     ${campo('titulo', 'Título *', 'required')}
@@ -444,18 +445,23 @@ function telaForm(livro, alvo, { buscar = false } = {}) {
   const f = alvo.querySelector('#fl');
   const $c = alvo.querySelector('#candidatos'), $atual = alvo.querySelector('#capa-atual');
 
-  function mostrarCandidatos(lista) {
-    $c.innerHTML = lista.length ? '<small>Capas encontradas (toque para escolher):</small>' + lista.map((c) => `<img src="${esc(c.url)}" data-url="${esc(c.url)}" referrerpolicy="no-referrer" title="${c.w}×${c.h}">`).join('') : '';
-    $c.querySelectorAll('img').forEach((img) => (img.onclick = () => {
+  const $o = alvo.querySelector('#outras');
+  function mostrarCandidatos(lista, $alvo = $c, rotulo = 'Capas encontradas (toque para escolher):') {
+    $alvo.innerHTML = lista.length ? `<small>${rotulo}</small>` + lista.map((c) => `<img src="${esc(c.url)}" data-url="${esc(c.url)}" referrerpolicy="no-referrer" title="${c.w}×${c.h}">`).join('') : '';
+    $alvo.querySelectorAll('img').forEach((img) => (img.onclick = () => {
       escolha = { tipo: 'url', url: img.dataset.url };
       $atual.innerHTML = `<img class="capa grande" src="${esc(img.dataset.url)}" referrerpolicy="no-referrer">`;
-      $c.querySelectorAll('img').forEach((x) => x.classList.toggle('sel', x === img));
+      alvo.querySelectorAll('.candidatos img').forEach((x) => x.classList.toggle('sel', x === img));
     }));
   }
   async function carregarCandidatos(urls, escolherPrimeira) {
     const v = await capasValidas(urls);
     mostrarCandidatos(v);
     if (escolherPrimeira && v[0] && !livro.capa_path && escolha.tipo === 'manter') $c.querySelector('img')?.click();
+    if (!v.length && !livro.capa_path && !livro.capa_url) {
+      const outras = await capasValidas(await capasDeOutrasEdicoes(f.elements.titulo.value, f.elements.autores.value, f.elements.editora.value));
+      mostrarCandidatos(outras, $o, 'Não achei a capa desta edição. Capas de outras edições (podem ser diferentes do seu livro):');
+    }
   }
   if (candidatos.length) carregarCandidatos(candidatos, novo);
 
@@ -467,7 +473,7 @@ function telaForm(livro, alvo, { buscar = false } = {}) {
     if (!blob) return;
     escolha = { tipo: 'blob', blob };
     $atual.innerHTML = `<img class="capa grande" src="${URL.createObjectURL(blob)}">`;
-    $c.querySelectorAll('img').forEach((x) => x.classList.remove('sel'));
+    alvo.querySelectorAll('.candidatos img').forEach((x) => x.classList.remove('sel'));
   }
   alvo.querySelector('#foto').onchange = aoArquivo;
   alvo.querySelector('#arq').onchange = aoArquivo;
