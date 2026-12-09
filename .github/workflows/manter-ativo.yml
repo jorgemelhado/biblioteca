@@ -15,4 +15,4 @@ jobs:
           URL=$(grep -oP "SUPABASE_URL:\s*'\K[^']+" js/config.js)
           KEY=$(grep -oP "SUPABASE_ANON_KEY:\s*'\K[^']+" js/config.js)
           if [[ "$URL" == *SEU-PROJETO* ]]; then echo "Supabase ainda não configurado"; exit 0; fi
-          curl -fsS -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}'
+          curl -fsS -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
