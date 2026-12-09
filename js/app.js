@@ -61,7 +61,7 @@ const ir = (h) => (location.hash = h);
 
 function barra(titulo, voltar = true, extra = '') {
   return `<header class="barra">
-    ${voltar ? `<button class="btn-icone" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Voltar">‹</button>` : '<img class="logo" src="icons/icon-192.png" alt="">'}
+    ${voltar ? `<button class="btn-icone" onclick="history.length > 1 ? history.back() : (location.hash = '#/')" aria-label="Voltar">‹</button>` : '<img class="logo" src="icons/icone-192.png" alt="">'}
     <h1>${esc(titulo)}</h1>${extra}</header>`;
 }
 

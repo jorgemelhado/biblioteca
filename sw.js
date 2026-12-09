@@ -1,12 +1,12 @@
 // Service worker: deixa o app abrir rápido e funcionar sem internet para consulta
-const VERSAO = 'v3';
+const VERSAO = 'v4';
 const APP = `app-${VERSAO}`;
 const CAPAS = 'capas-v1';
 const ARQUIVOS = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/isbn.js', 'js/lookup.js', 'js/scanner.js', 'js/photo.js',
   'vendor/supabase.js', 'vendor/barcode-detector.js', 'vendor/zxing_reader.wasm',
-  'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/icone-192.png', 'icons/icone-512.png',
 ];
 
 self.addEventListener('install', (e) => {
